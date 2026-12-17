@@ -1,6 +1,5 @@
 import { concatBytes } from "./bytes.ts";
 import { isNodeRuntime } from "../platform.ts";
-import { isLocalUrl, localFetch } from "./local-files.ts";
 import type { ByteSource, ByteRangeOptions } from "./byte-source.ts";
 import { DirectByteReadUnavailableError } from "./direct-byte-destination.ts";
 
@@ -132,7 +131,7 @@ export async function openHttpByteSourceForUrl(
   sourceOptions: HttpRangeSourceOptions = {},
 ): Promise<ByteSource> {
   const href = url instanceof URL ? url.toString() : String(url);
-  if (!/^https?:/i.test(href) && !isLocalUrl(href)) {
+  if (!/^https?:/i.test(href)) {
     throw new Error(`Expected http(s) safetensors URL, got: ${href}`);
   }
   return openHttpByteSource(href, options, sourceOptions);
@@ -224,7 +223,7 @@ export async function openHttpByteSource(
     knownResourceIdentity = undefined,
   }: HttpRangeSourceOptions = {},
 ): Promise<ByteSource> {
-  const fetchImpl = isLocalUrl(url) ? localFetch : options.fetch ?? globalThis.fetch;
+  const fetchImpl = options.fetch ?? globalThis.fetch;
   if (typeof fetchImpl !== "function") {
     throw new Error("No fetch implementation available; pass options.fetch");
   }

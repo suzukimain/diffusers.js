@@ -1,6 +1,5 @@
 // Resolve resource URLs and cache HTTP responses independently of the file format.
 import { errorMessage } from "./bytes.ts";
-import { isLocalUrl, localFetch } from "./local-files.ts";
 
 export type ResourceRoot = string | URL;
 
@@ -26,7 +25,7 @@ export class ResourceFetchError extends Error {
   statusText: string;
 
   constructor(url: string, response: Response) {
-    super(isLocalUrl(url) ? response.statusText : `GET ${url} failed: ${response.status} ${response.statusText}`);
+    super(`GET ${url} failed: ${response.status} ${response.statusText}`);
     this.name = "ResourceFetchError";
     this.url = url;
     this.status = response.status;
@@ -41,9 +40,9 @@ export function resolveUrlResource(root: ResourceRoot, rel: string): string {
 }
 
 export async function fetchCachedText(url: string, options: ResourceReadOptions = {}): Promise<string> {
-  const fetchImpl = isLocalUrl(url) ? localFetch : options.fetch ?? globalThis.fetch;
+  const fetchImpl = options.fetch ?? globalThis.fetch;
   if (typeof fetchImpl !== "function") throw new Error("No fetch implementation available");
-  const cache = options.cache === false || isLocalUrl(url) ? null : await openNamedCache(options, "resource-cache-v1");
+  const cache = options.cache === false ? null : await openNamedCache(options, "resource-cache-v1");
   if (cache && !options.force) {
     try {
       const hit = await cache.match(url);

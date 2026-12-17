@@ -348,7 +348,8 @@ export async function openWeightCache<T extends { size: number; resourceIdentity
 ): Promise<{ cache: ByteRangeCache | null; cacheKey: string; meta: T | null }> {
   const { cacheKey = String(url) } = options;
   const disabled = { cache: null, cacheKey, meta: null };
-  if (options.cache === false || options.source) return disabled;
+  // A `local:` folder is read in place, so nothing about it is stored.
+  if (options.cache === false || options.source || /^local:/i.test(String(url))) return disabled;
   try {
     const cache = options.chunkCache ?? defaultByteRangeCache(options.cacheName ?? defaultName);
     if (!cache) return disabled;

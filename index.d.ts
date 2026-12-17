@@ -339,13 +339,6 @@ export interface SupportedVae {
 
 export type SupportedModel = SupportedPipelineModel | SupportedLora | SupportedVae;
 
-/** Unlike Diffusers, this returns a URL to use as the folder path of picked files, since browsers have no
- *  file paths. For one file, append its name. */
-export declare function createLocalUrl(files: Iterable<File> | Readonly<Record<string, Blob>>): string;
-
-/** Release the files of a `createLocalUrl` URL. Call it after `pipe.dispose()`: calls read weights too. */
-export declare function revokeLocalUrl(url: string): void;
-
 /** The Hub repos `from_pretrained`, `load_lora_weights` and `AutoencoderTiny.from_pretrained` accept, by repo id. */
 export declare const SUPPORTED_MODELS: Readonly<Record<string, SupportedModel>>;
 
@@ -1565,8 +1558,14 @@ export type PipelineOptionsOf<Id extends string> = Id extends keyof SupportedPip
 export declare class DiffusionPipeline {
   private constructor();
   /** Not in Diffusers: `checkAvailability` of the pipeline the checkpoint is. Never throws. */
-  static checkAvailability(pretrained_model_name_or_path: string, options?: { revision?: string; gguf_file?: string }): Promise<{ ok: boolean; reason?: string }>;
+  static checkAvailability(pretrained_model_name_or_path: string | FileList | readonly File[], options?: { revision?: string; gguf_file?: string }): Promise<{ ok: boolean; reason?: string }>;
   static from_pretrained<Id extends string>(pretrained_model_name_or_path: Id, options?: PipelineOptionsOf<Id>): Promise<PipelineOf<Id>>;
+  /**
+   * Load a checkpoint from a folder the user picked: the `files` of an `<input type="file" webkitdirectory>`
+   * (a `FileList`, or an array of its files). Nothing is uploaded, copied or stored, and there is nothing
+   * to release but `dispose()`. Only the Bonsai checkpoints (`Flux2KleinPipeline`) load from a folder so far.
+   */
+  static from_pretrained(folder: FileList | readonly File[], options?: Omit<PipelineOptions["Flux2KleinPipeline"], "fetch">): Promise<Flux2KleinPipeline>;
   /** True for a standard pipeline instance. */
   static [Symbol.hasInstance](value: unknown): boolean;
 }

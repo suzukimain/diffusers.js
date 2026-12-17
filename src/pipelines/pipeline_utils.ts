@@ -2,10 +2,12 @@ import { pipelineClassOf } from "../loaders/hub.ts";
 import type { ForCheckpoint } from "../loaders/registry.ts";
 import type { PipelineAvailability } from "./availability.ts";
 import { PIPELINES } from "./registry.ts";
+import { openLocalFolder, type LocalFolder } from "../utils/io/local-folder.ts";
 
 type Pipelines = typeof PIPELINES;
 type PipelineOptions = { [Name in keyof Pipelines]: NonNullable<Parameters<Pipelines[Name]["from_pretrained"]>[1]> };
 type PipelineClasses = { [Name in keyof Pipelines]: Pipelines[Name]["prototype"] };
+type LocalFolderOptions = Omit<PipelineOptions["Flux2KleinPipeline"], "fetch">;
 
 /** `DiffusionPipeline.from_pretrained`'s options: for a supported repo id written as a literal,
  *  those of that checkpoint's pipeline; for any other string, those of any of the pipelines. */
@@ -25,20 +27,45 @@ function pipelineClass(path: string, className: unknown): Pipelines[keyof Pipeli
   throw new Error(`${path} is a ${String(className)}, which is not supported`);
 }
 
+/** A picked folder holds a Bonsai checkpoint: the only one read from a folder so far. */
+async function localFolderPipeline(folder: LocalFolder, given: object = {}) {
+  const { root, fetch } = openLocalFolder(folder);
+  const options = { ...given, fetch };
+  const className = await pipelineClassOf(root, options, "standard");
+  if (className !== "Flux2KleinPipeline") {
+    throw new Error(`A selected folder can only hold a Flux2KleinPipeline checkpoint, not ${String(className)}`);
+  }
+  return { root, options, pipeline: PIPELINES.Flux2KleinPipeline };
+}
+
 export class DiffusionPipeline {
   private constructor() {}
 
   /** As in Diffusers, the pipeline the checkpoint's `model_index.json` names. */
-  static async from_pretrained<Id extends string>(pretrained_model_name_or_path: Id, given?: PipelineOptionsOf<Id>): Promise<PipelineOf<Id>> {
-    const options: PipelineOptions[keyof PipelineOptions] = given ?? {};
+  static async from_pretrained<Id extends string>(pretrained_model_name_or_path: Id, given?: PipelineOptionsOf<Id>): Promise<PipelineOf<Id>>;
+  static async from_pretrained(folder: LocalFolder, given?: LocalFolderOptions): Promise<PipelineClasses["Flux2KleinPipeline"]>;
+  static async from_pretrained(pretrained_model_name_or_path: string | LocalFolder, given?: object): Promise<unknown> {
+    if (typeof pretrained_model_name_or_path !== "string") {
+      const { root, options, pipeline } = await localFolderPipeline(pretrained_model_name_or_path, given);
+      return pipeline.from_pretrained(root, options);
+    }
+    return DiffusionPipeline.#fromPath(pretrained_model_name_or_path, given ?? {});
+  }
+
+  static async #fromPath(pretrained_model_name_or_path: string, given: object): Promise<unknown> {
+    const options: PipelineOptions[keyof PipelineOptions] = given;
     const className = await pipelineClassOf(pretrained_model_name_or_path, options, "standard");
     const pipeline = pipelineClass(pretrained_model_name_or_path, className);
-    return await (pipeline.from_pretrained as (path: string, options: object) => Promise<unknown>)(pretrained_model_name_or_path, options) as PipelineOf<Id>;
+    return await (pipeline.from_pretrained as (path: string, options: object) => Promise<unknown>)(pretrained_model_name_or_path, options);
   }
 
   /** Resolve the pipeline and report whether the device supports the checkpoint. */
-  static async checkAvailability(pretrained_model_name_or_path: string, options: { revision?: string; gguf_file?: string } = {}): Promise<PipelineAvailability> {
+  static async checkAvailability(pretrained_model_name_or_path: string | LocalFolder, options: { revision?: string; gguf_file?: string } = {}): Promise<PipelineAvailability> {
     try {
+      if (typeof pretrained_model_name_or_path !== "string") {
+        const { root, options: loadOptions, pipeline } = await localFolderPipeline(pretrained_model_name_or_path);
+        return await pipeline.checkAvailability(root, loadOptions);
+      }
       const className = await pipelineClassOf(pretrained_model_name_or_path, options, "standard");
       return await pipelineClass(pretrained_model_name_or_path, className).checkAvailability(pretrained_model_name_or_path, options);
     } catch (error) {

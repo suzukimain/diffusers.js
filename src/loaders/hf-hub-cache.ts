@@ -16,7 +16,8 @@ export async function resolveLocation(path: string, { singleFile }: { files?: re
   // The byte reader needs an absolute URL. Resolve relative links with queries before splitting the filename.
   if (!singleFile && !/[?#]/.test(path) && !/^[a-z][a-z0-9+.-]*:\/\//i.test(path)) return path;
   const url = new URL(path, globalThis.location?.href);
-  if (url.protocol !== "https:" && url.protocol !== "http:" && url.protocol !== "local:") throw new Error("Expected an HTTP, HTTPS or local:// URL");
+  // `local:` is a folder the user picked, read through the `fetch` that serves it.
+  if (url.protocol !== "https:" && url.protocol !== "http:" && url.protocol !== "local:") throw new Error("Expected an HTTP or HTTPS URL");
   if (url.origin === HF_BASE) url.pathname = url.pathname.replace(/^(\/[^/]+\/[^/]+)\/blob\//, "$1/resolve/");
   url.hash = "";
   return url.href;

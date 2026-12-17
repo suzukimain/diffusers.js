@@ -131,7 +131,7 @@ export async function openHttpByteSourceForUrl(
   sourceOptions: HttpRangeSourceOptions = {},
 ): Promise<ByteSource> {
   const href = url instanceof URL ? url.toString() : String(url);
-  if (!/^https?:/i.test(href)) {
+  if (!/^(https?|local):/i.test(href)) {
     throw new Error(`Expected http(s) safetensors URL, got: ${href}`);
   }
   return openHttpByteSource(href, options, sourceOptions);

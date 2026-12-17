@@ -1558,8 +1558,14 @@ export type PipelineOptionsOf<Id extends string> = Id extends keyof SupportedPip
 export declare class DiffusionPipeline {
   private constructor();
   /** Not in Diffusers: `checkAvailability` of the pipeline the checkpoint is. Never throws. */
-  static checkAvailability(pretrained_model_name_or_path: string, options?: { revision?: string; gguf_file?: string }): Promise<{ ok: boolean; reason?: string }>;
+  static checkAvailability(pretrained_model_name_or_path: string | FileList | readonly File[], options?: { revision?: string; gguf_file?: string }): Promise<{ ok: boolean; reason?: string }>;
   static from_pretrained<Id extends string>(pretrained_model_name_or_path: Id, options?: PipelineOptionsOf<Id>): Promise<PipelineOf<Id>>;
+  /**
+   * Load a checkpoint from a folder the user picked: the `files` of an `<input type="file" webkitdirectory>`
+   * (a `FileList`, or an array of its files). Nothing is uploaded, copied or stored, and there is nothing
+   * to release but `dispose()`. Only the Bonsai checkpoints (`Flux2KleinPipeline`) load from a folder so far.
+   */
+  static from_pretrained(folder: FileList | readonly File[], options?: Omit<PipelineOptions["Flux2KleinPipeline"], "fetch">): Promise<Flux2KleinPipeline>;
   /** True for a standard pipeline instance. */
   static [Symbol.hasInstance](value: unknown): boolean;
 }
